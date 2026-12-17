@@ -1,41 +1,48 @@
-# EarnGrid Emergency Withdrawal
+# EarnGrid — emergency withdrawal
 
-Standalone emergency page to withdraw USDC from [EarnGrid](https://earngrid.site) vaults and
-underlying MetaMorpho strategies **when the main website is down**.
+A single self-contained page that withdraws your USDC from the [EarnGrid](https://earngrid.site)
+vault on Base **with nothing but your wallet and a public RPC**: no earngrid.site, no indexer,
+no CDN.
 
-🔗 **Live:** https://nukethemaII.github.io/EarnGrid-Emergency/
+🔗 **Live:** https://adaptivesystemsdev.github.io/EarnGrid-Emergency/
+
+It is the same file earngrid.site serves at [`/emergency.html`](https://earngrid.site/emergency.html),
+published here so it stays reachable if the site is down. **Save it to disk and it still works
+from `file://`.**
 
 ## What it does
 
-- Connect MetaMask (Base chain, chainId 8453)
-- **Section 1:** Redeem bvUSDC shares from the BlendedVault for USDC
-- **Section 2:** Redeem directly from MetaMorpho strategy vaults (emergency bypass)
+1. Connects any browser wallet (EIP-6963: MetaMask, Rabby, Coinbase Wallet, …) on Base (8453).
+2. Reads your position straight from the vault: shares, value, and how much can be withdrawn now.
+3. **Withdraw everything** — `redeem(shares, you, you, minAssets)` with an onchain floor of
+   `previewRedeem × 99.5%`, so the transaction reverts rather than pay out less.
 
-## How it works
+Viem is bundled and inlined (no `<script src>`), reads go through keyless public RPCs
+(publicnode → Tenderly → mainnet.base.org), and the transaction is signed by your wallet.
 
-Single self-contained HTML file. No server, no build step, no npm. Uses ethers.js v6
-from CDN. All reads go through public RPC (`base-rpc.publicnode.com`), writes go
-through your wallet's injected provider.
-
-## Contracts
+## Contracts (v3, Base mainnet)
 
 | Contract | Address |
 |---|---|
-| BlendedVault | `0xbDacA8B7782C66cc0ee32Cf70F835EBe86cb20D3` |
-| USDC | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
-| Gauntlet USDC Prime | `0xeE8F4eC5672F09119b96Ab6fB59C27E1b7e44b61` |
-| Steakhouse Prime USDC | `0xBEEFE94c8aD530842bfE7d8B397938fFc1cb83b2` |
-| Moonwell Flagship USDC | `0xc1256Ae5FF1cf2719D4937adb3bbCCab2E00A2Ca` |
-| Gauntlet USDC Frontier | `0x236919F11ff9eA9550A4287696C2FC9e18E6e890` |
-| Steakhouse High Yield USDC | `0xBEEFA7B88064FeEF0cEe02AAeBBd95D30df3878F` |
+| BlendedVault v3.0.0 (bvUSDC) | [`0xd3f4b7044ee61F38541668d5FBcdCbd6cb90D745`](https://basescan.org/address/0xd3f4b7044ee61F38541668d5FBcdCbd6cb90D745) |
+| USDC | [`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`](https://basescan.org/address/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913) |
 
-## Security
+The v2 vault (`0xbDacA8B7…`) is permanently paused and is not served by this page.
 
-This page holds NO credentials. All contract addresses are public onchain data.
-Transactions are signed by YOUR wallet — this page never sees your private key.
+## No browser? Use `cast`
 
-Always verify transaction details in your wallet before signing.
+Withdrawals are never paused by the TVL cap. With [Foundry](https://getfoundry.sh) and any Base RPC:
 
-## Source
+```bash
+VAULT=0xd3f4b7044ee61F38541668d5FBcdCbd6cb90D745
+RPC=https://base-rpc.publicnode.com
+ME=<your address>
+SHARES=$(cast call $VAULT "maxRedeem(address)(uint256)" $ME --rpc-url $RPC | cut -d' ' -f1)
+cast send $VAULT "redeem(uint256,address,address)" $SHARES $ME $ME --rpc-url $RPC --interactive
+```
 
-Maintained as part of the [EarnGrid](https://github.com/NukeThemAII/EarnGrid) project.
+Or on BaseScan: *Contract → Write Contract → `redeem`* with the same three values.
+
+---
+
+Docs and links: [EarnGrid-Docs](https://github.com/adaptivesystemsdev/EarnGrid-Docs)
